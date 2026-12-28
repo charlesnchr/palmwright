@@ -1,0 +1,7 @@
+<!-- The same in one colour, for the status bar. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.42" android:scaleY="0.42" android:translateX="-42" android:translateY="-42">
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="8" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M42 75.5V32.5L66 46.5L42 60.5" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M54.6 71.5h11.8a1.6 1.6 0 0 1 1.6 1.6v4.8a1.6 1.6 0 0 1 -1.6 1.6h-11.8a1.6 1.6 0 0 1 -1.6 -1.6v-4.8a1.6 1.6 0 0 1 1.6 -1.6z" />
+    </group>
+</vector>

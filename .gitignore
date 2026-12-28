@@ -1,0 +1,13 @@
+build/
+ref/
+.gradle/
+.kotlin/
+app/build/
+app/src/*/jniLibs/
+app/src/*/assets/
+server/node_modules
+*.apk
+local.properties
+
+# Notes and parts that are only for this computer
+*.local.*

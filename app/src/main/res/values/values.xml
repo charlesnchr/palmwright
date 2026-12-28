@@ -1,0 +1,12 @@
+<resources>
+    <color name="ink">#0A0A0A</color>
+    <color name="screen">#FCFCFC</color>
+    <style name="Palmwright" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/screen</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowSplashScreenBackground">@color/screen</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_front</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/ink</item>
+    </style>
+</resources>
