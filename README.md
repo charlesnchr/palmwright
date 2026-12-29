@@ -1,13 +1,16 @@
 <p align="center"><img src="pictures/banner.webp" width="100%" alt="Palmwright, a coding agent that runs on your phone. A phone shows the lines that the agent changed in a file."></p>
 
 <p align="center">
+<a href="#get-it">Get it</a> &nbsp;·&nbsp;
 <a href="#models">Models</a> &nbsp;·&nbsp;
 <a href="#how-it-works">How it works</a> &nbsp;·&nbsp;
 <a href="#build-it">Build it</a> &nbsp;·&nbsp;
 <a href="docs/engine.md">Engine</a>
 </p>
 
-Palmwright is an Android app with a coding agent inside. It reads your files, changes them, runs commands and shows you what it did. The model can run on the phone's own AI chip, so your code need not leave the device. It needs no root, no account and no server of ours.
+Palmwright is an Android app with a coding agent inside. It reads your files, changes them, runs commands and shows you what it did. The model runs on the phone too, so your code stays there and it works without a network. It needs no root, no account and no server of ours.
+
+On a phone with a Dimensity 9500 that model is Qwen4 35B, at up to 66 tokens a second. I found no public tool that runs it on that chip's NPU, so it has an engine of its own, [Dimensity MoE](https://github.com/charlesnchr/dimensity-moe). Snapdragons and all other phones run smaller models with llama.cpp.
 
 <p align="center"><img src="pictures/demo.webp" width="340" alt="A snake game ends when the snake hits the edge. A person asks for the snake to come out on the other side. The agent reads the file, changes it and says so. The game runs again, and now the snake goes through the edges."></p>
 
@@ -15,39 +18,44 @@ The model here is Qwen3.5 4B. The 20 seconds in which it works are shown at four
 
 The agent is [opencode](https://github.com/anomalyco/opencode) with all its tools. Around it are a small Linux system for its commands and an app made for a small screen.
 
-<p align="center"><img src="pictures/screens.webp" width="88%" alt="Three phones. The list of models with a download at 38%. A question whether the agent may run a command. A terminal with git and Python."></p>
+<p align="center"><img src="pictures/screens.webp" width="88%" alt="Three phones. The list of models, with the 35B at 62% of its download. A question whether the agent may run a command. A terminal with git and Python."></p>
 
-## What it needs
+## Get it
 
-* Android 12 or newer on a 64-bit ARM processor, and about 600 MB of storage.
-* A model, either of these:
-  * **On the device.** For Snapdragon chips with a Hexagon V73: 8 Gen 2, 8s Gen 3 and 7+ Gen 3. So far only an 8s Gen 3 with 12 GB of memory has been tried.
-  * **On another computer.** Any phone can use llama.cpp, Ollama, vLLM, LM Studio or a paid service. Enter the address under Settings, Model.
+1. Download the APK from [the latest release](https://github.com/charlesnchr/palmwright/releases/latest) on your phone and open it. Android asks once whether your browser may install apps.
+2. Start Palmwright and tap **Get a model**.
+3. Tap **New thread** and say what you want.
 
-There is no ready APK yet. To [build it](#build-it) takes about ten minutes.
+It needs Android 12 or newer on a 64-bit ARM processor, and about 600 MB besides the model. It is not on Google Play.
 
 > [!IMPORTANT]
 > The agent runs commands without asking, unless you turn on "Ask first". They see only the app's own files, but they can use the network.
 
 ## Models
 
-The app gets these from Hugging Face. They are the public files as they are, each at a fixed commit and checked against its SHA-256. A download goes on while you use other apps, and picks up where it was after a break.
+The app fetches them from Hugging Face ([35B](https://huggingface.co/charlesnchr/Qwen4-35B-A3B-Dimensity-9500), [4B](https://huggingface.co/charlesnchr/Qwen3.5-4B-Agent-GGUF)), each at a fixed commit and checked against its SHA-256. A download goes on while you use other apps, and picks up where it was after a break.
 
-| Model | Download | Tokens a second | Coding tasks passed | Good for |
-| --- | ---: | ---: | ---: | --- |
-| **Qwen3.5 4B** | 2.6 GB | 15.7 | 9 of 9 | Work that has to be right |
-| **LFM3 1.7B** | 1.0 GB | 38 | 11 of 14 | Quick, small jobs |
-| **Qwen3.5 2B** | 1.2 GB | 32.6 | 21 of 24, on a PC | Small changes |
+| Model | Download | Dimensity 9500 | Snapdragon NPU | Any phone's CPU | Coding tasks passed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| **Qwen4&nbsp;35B** | 19.8 GB | 16 to 66 | - | - | 12 of 12 |
+| **Qwen3.5&nbsp;4B** | 2.6 GB | - | 15.7 | 5 | 9 of 9 |
+| **Qwen3.5&nbsp;2B** | 1.2 GB | - | 32.6 | 16 | 21 of 24 |
+| **LFM3&nbsp;1.7B** | 1.0 GB | - | 38 | 18 | 11 of 14 |
 
-Speeds are from the NPU of a Snapdragon 8s Gen 3. The tasks are six small ones, such as to rename a function in two files, some of them repeated. The 2B did them with the same file on a PC, not yet on a tablet. A small model can say that it is done when it is not, so look at the changes.
+The middle columns are tokens a second. The tasks are six small ones, such as to rename a function in two files, some of them repeated. A small model can say that it is done when it is not, so look at the changes.
 
-LFM3 has a licence of its own. It does not cover commercial use by companies with a yearly revenue of 10 million dollars or more.
+* **Dimensity 9500** means the NPU of an OPPO Find X9 Pro with 16 GB, the only phone tried. 66 is for a short question with 7 GB of memory free. With less it writes about 20, and so it does in long chats. Other phones with this chip, the MT6993, should work the same. If you have one, please [tell me how it went](https://github.com/charlesnchr/palmwright/issues/new?template=phone.yml).
+* **Snapdragon NPU** means the Hexagon V73 of the 8 Gen 2, 8s Gen 3 and 7+ Gen 3. It was measured on a tablet with an 8s Gen 3. If the NPU of a phone refuses, the CPU takes over.
+* **Any phone's CPU** was measured on the Dimensity 9500 with four threads. Older phones are slower. It also reads slowly there, about 110 tokens a second with the two smallest and 33 with the 4B, so the first answer in a new thread takes a while to begin.
+* LFM3 has a licence of its own. It does not cover commercial use by companies with a yearly revenue of 10 million dollars or more.
+
+The app can also use a model on another computer, through llama.cpp, Ollama, vLLM, LM Studio or a paid service. Enter the address under Settings, Model.
 
 ## How it works
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/how-dark.svg">
-  <img src="pictures/how-light.svg" width="100%" alt="On the phone, the app talks to opencode in a small Linux system, and that to llama.cpp on the Hexagon NPU. The web and a model on another computer are optional.">
+  <img src="pictures/how-light.svg" width="100%" alt="On the phone, the app talks to opencode in a small Linux system, and that to the engine: Dimensity MoE on a Dimensity NPU, or llama.cpp on a Hexagon NPU or the CPU. The web and a model on another computer are optional.">
 </picture>
 
 The app starts opencode's server inside the Linux system, and the server starts the agent's commands there too. So the agent, the file list and the terminal all see the same paths. A small bridge sits between opencode and the engine. It loads the model when you start to write, says how far it is, and frees the memory when you leave.
@@ -59,7 +67,8 @@ The app starts opencode's server inside the Linux system, and the server starts 
 | Bridge | `server/gateway.ts` | Between opencode and the engine: chat format, tool calls, progress |
 | Plugin | `server/plugins/pocket.ts` | Cuts opencode's instructions down for a small model, and stops it when it goes round in circles |
 | Linux | `linux/build.sh`, `native/enter.c` | Alpine 3.25 with bash, git, Python, Node and ripgrep, entered with proot |
-| Engine | `native/snapdragon.sh`, `run/Snapdragon.kt` | llama.cpp's server with a patch for the Hexagon V73 |
+| Engine, Dimensity | `native/dimensity.sh`, `run/Dimensity.kt` | [Dimensity MoE](https://github.com/charlesnchr/dimensity-moe), our engine for the NPU of the Dimensity 9500 |
+| Engine, all others | `native/llama.sh`, `run/Llama.kt` | llama.cpp's server for the CPU, and with a patch for the Hexagon V73 |
 
 [More about the engine](docs/engine.md): its protocol, how to plug in one of your own, and how long threads stay fast.
 
@@ -69,18 +78,19 @@ Turn it on under Settings, Other apps. They find the usual chat API at `http://1
 
 ## Build it
 
-It takes a Linux computer with Docker, Python 3, JDK 17 or newer, the Android SDK, an Android NDK and Bun 1.4.4.
+It takes a Linux computer with Docker, Python 3, [uv](https://docs.astral.sh/uv/), JDK 17 or newer, the Android SDK, an Android NDK and Bun 1.4.4, and about 15 minutes.
 
 ```sh
 tools/setup.sh                      # opencode, Bun, proot, word list
 linux/build.sh                      # the Linux system
 (cd server && bun build.ts arm64)   # the server, x64 for an emulator
 NDK=PATH native/build.sh            # the launcher, puts all in place
-native/snapdragon.sh                # the engine, may be left out
+native/llama.sh                     # llama.cpp for the CPU and for Snapdragons
+NDK=PATH native/dimensity.sh        # the engine for the Dimensity 9500, may be left out
 ./gradlew :app:assembleArm64Release
 ```
 
-An APK is signed with the debug key of the computer that built it. One from elsewhere cannot replace it without losing its threads.
+Your APK is signed with the debug key of your computer, so it cannot replace one from the releases without losing its threads.
 
 <details>
 <summary>Tests</summary>
@@ -96,6 +106,6 @@ The second needs a stand-in for the engine on the computer: `bun server/engine-l
 
 ## Licence
 
-Palmwright's own code is under the [MIT licence](LICENSE). An APK also contains programs under other licences, the GPL among them, see [THIRD_PARTY.md](THIRD_PARTY.md).
+Palmwright's own code is under the [MIT licence](LICENSE). An APK also contains programs under other licences, the GPL among them, see [THIRD_PARTY.md](THIRD_PARTY.md). Every release has their source in `gpl-sources.tar`.
 
-This is an independent project. The makers of opencode, Qualcomm and the makers of the models have nothing to do with it. Web search uses Exa, without an account up to a limit and further with a key of your own.
+This is an independent project. The makers of opencode, MediaTek, Qualcomm and the makers of the models have nothing to do with it. Web search uses Exa, without an account up to a limit and further with a key of your own.

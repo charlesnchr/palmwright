@@ -1,4 +1,4 @@
-// The way to an engine that speaks the chat API itself: llama.cpp's server on a Snapdragon, see run/Snapdragon.kt. It has the
+// The way to an engine that speaks the chat API itself: llama.cpp's server, see run/Llama.kt. It has the
 // model's own chat format, so this only passes things on, says how far it is, and ends a reply that goes round in circles.
 import { CUT } from "./parse"
 import { once } from "./template"
@@ -53,7 +53,7 @@ export async function plain(to: { chat: string; key?: string }, body: any, think
   }
   try {
     const r = await fetch(`${to.chat}/chat/completions`, { method: "POST", signal: own.signal, headers: { "content-type": "application/json", ...(to.key ? { authorization: `Bearer ${to.key}` } : {}) },
-      body: JSON.stringify({ ...rest, messages: messages.map(tidy), stream: true, stream_options: { include_usage: true }, return_progress: true, timings_per_token: true, chat_template_kwargs: { enable_thinking: thinks, preserve_thinking: true } }) }) // LFM3's format needs the second to leave earlier answers as they were. Qwen3.5 has a format of ours, see Snapdragon.kt.
+      body: JSON.stringify({ ...rest, messages: messages.map(tidy), stream: true, stream_options: { include_usage: true }, return_progress: true, timings_per_token: true, chat_template_kwargs: { enable_thinking: thinks, preserve_thinking: true } }) }) // LFM3's format needs the second to leave earlier answers as they were. Qwen3.5 has a format of ours, see Llama.kt.
     if (!r.ok) {
       const text = await r.text()
       let e: any; try { e = JSON.parse(text).error } catch {}

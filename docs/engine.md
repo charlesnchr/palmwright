@@ -4,7 +4,9 @@ How the app talks to the program that runs the model, and what keeps a long thre
 
 ## An engine of your own
 
-An engine is any program that listens on the device and speaks the few lines below. Enter its address under Settings. `Engine.kt` also starts one itself if an APK carries it as `libengine.so`.
+The app brings two: [Dimensity MoE](https://github.com/charlesnchr/dimensity-moe) for the NPU of the Dimensity 9500 (`run/Dimensity.kt`) and llama.cpp for everything else (`run/Llama.kt`). A Dimensity 9500 has both, and `gateway.ts` sends each question to the one that has the model. The other one then leaves, because there is no memory for two.
+
+An engine is any program that listens on the device and speaks the few lines below. To use your own, enter its address under Settings.
 
 ## The engine's protocol
 
@@ -29,9 +31,9 @@ An engine that speaks the chat API itself adds `"chat"` and `"key"` to its `HELL
 
 `t`, `p`, `k`, `m` and `a` are temperature, top-p, top-k, min-p and presence penalty. Without them the engine always takes the most likely word. The app sends what Qwen4's makers recommend, 1, 0.95 and 20 with thinking and 0.7, 0.8 and 20 without, unless the request names others. It leaves out their presence penalty of 1.5 without thinking, because code has to repeat its names.
 
-To ask the engine inside the app from a computer, for tests: `adb shell setprop debug.palmwright "4290 SECRET"` before the app starts. Then it listens there.
+To ask an engine inside the app from a computer, for tests: `adb shell setprop debug.palmwright "4290 SECRET"` before the app starts, or `debug.palmwright.big` for the one on a Dimensity. Then it listens there.
 
-The engine leaves after ten minutes without a question and loads again when one comes, or when the user starts to type (`WAKE`). When the app goes out of sight it asks for 3,000 MiB for other apps and not 1,500, and unless an agent is working the engine leaves after 45 seconds, or 180 if the display went off. See `rest` in `App.kt`. To load takes about 15 seconds.
+The engine leaves after ten minutes without a question and loads again when one comes, or when the user starts to type (`WAKE`). When the app goes out of sight it asks for 3,000 MiB for other apps and not 1,500, and unless an agent is working the engine leaves after 45 seconds, or 180 if the display went off. See `rest` in `App.kt`. Qwen4 35B takes about 15 seconds to load, and the small models 1 to 8.
 
 ## Long threads
 
@@ -49,4 +51,4 @@ The app adds a line for every answer to `turns.log`: how many tokens the chat ha
 adb shell cat /sdcard/Android/data/app.palmwright/files/turns.log
 ```
 
-On a Snapdragon, Qwen3.5 gets the chat format in `server/qwen3.5.jinja`. The one in the model takes the thoughts out of earlier answers when the user writes again, and the engine then had to read the whole last turn a second time.
+llama.cpp gets the chat format in `server/qwen3.5.jinja` for Qwen3.5. The one in the model takes the thoughts out of earlier answers when the user writes again, and the engine then had to read the whole last turn a second time.

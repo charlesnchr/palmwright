@@ -47,7 +47,10 @@ private fun Entry(app: App, o: Offer) = Card(Modifier.fillMaxWidth()) {
             Text(o.ref.name, Modifier.weight(1f), Type.item)
             Text("%.1f GB".format(o.bytes / 1e9), style = Type.label, color = c.faint)
         }
-        Text("${o.ref.note.removePrefix("On this device. ")}. Takes up to ${o.memory} of memory", style = Type.small, color = c.soft)
+        Text("${o.ref.note.removePrefix("On this device. ")}. Takes " + (if (o.memory > 0) "up to ${o.memory} GB of memory" else "most of the memory"), style = Type.small, color = c.soft)
+        val poor = shelf.memory < o.least
+        if (app.engine.small?.slow(o.ref) == true) Text("Slow on this ${app.settings.device}, because it runs on the processor", style = Type.small, color = c.warn)
+        if (!here && poor) Text("This ${app.settings.device} has ${shelf.memory} GB of memory. That is probably too little", style = Type.small, color = c.warn)
         Text("Licence: ${o.licence}", style = Type.tiny, color = c.faint)
         val done = (f as? Fetch.Running)?.done ?: if (f == Fetch.Checking) o.bytes else shelf.kept(o)
         if (!here && done > 0) Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(c.edge)) { Box(Modifier.fillMaxWidth((done.toFloat() / o.bytes).coerceIn(0f, 1f)).height(4.dp).clip(CircleShape).background(if (f == null || f is Fetch.Failed) c.faint else c.accent)) }
@@ -64,7 +67,12 @@ private fun Entry(app: App, o: Offer) = Card(Modifier.fillMaxWidth()) {
                     Text("Stopped at ${100 * done / o.bytes}%", Modifier.weight(1f), Type.small, c.soft)
                     Button("Delete", tone = Tone.Plain, small = true) { app.remove(o) }; Button("Go on", small = true) { app.fetch(o) }
                 }
-                else -> { Box(Modifier.weight(1f)); Button("Get", icon = Icons.Download, small = true) { app.fetch(o) } }
+                else -> {
+                    // 20 GB over a phone's contract can be a bad surprise.
+                    val ask = shelf.metered && o.bytes > 5_000_000_000
+                    if (ask && sure) Text("Without Wi-Fi?", Modifier.weight(1f), Type.small, c.warn) else Box(Modifier.weight(1f))
+                    Button(if (ask && sure) "Get it all the same" else "Get", icon = Icons.Download, small = true) { if (ask && !sure) sure = true else { sure = false; app.fetch(o) } }
+                }
             }
         }
     }

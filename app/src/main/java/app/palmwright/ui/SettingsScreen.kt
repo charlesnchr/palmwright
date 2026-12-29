@@ -62,7 +62,7 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onShell: () -> Unit) {
                 app.engine.shelf?.let { shelf ->
                     if (!none) Line()
                     val f = shelf.offers.firstNotNullOfOrNull { o -> (shelf.fetches[o.file] as? Fetch.Running)?.let { o to it.done } }
-                    Item(if (none) "Get a model for this ${s.device}" else "Models", icon = Icons.Download, detail = f?.let { (o, done) -> "Getting ${o.ref.name}, ${100 * done / o.bytes}%" } ?: "${shelf.offers.size} run on this ${s.device}'s AI chip", detailColor = if (f != null) c.accent else c.faint, onTap = { sheet = "models" }) { Icon(Icons.ChevronRight, 16.dp, c.faint) }
+                    Item(if (none) "Get a model for this ${s.device}" else "Models", icon = Icons.Download, detail = f?.let { (o, done) -> "Getting ${o.ref.name}, ${100 * done / o.bytes}%" } ?: "${shelf.offers.size} run on this ${s.device}", detailColor = if (f != null) c.accent else c.faint, onTap = { sheet = "models" }) { Icon(Icons.ChevronRight, 16.dp, c.faint) }
                 }
                 Line()
                 Item(s.remote?.name ?: "Model on another computer", icon = Icons.Server, detail = s.remote?.url ?: "Any server with an OpenAI-compatible API", onTap = { if (s.remote == null || !phone) sheet = "remote" else s.useRemote = true }) { if (!phone) Icon(Icons.Check, 18.dp, c.accent) else Icon(Icons.ChevronRight, 16.dp, c.faint) }
@@ -104,8 +104,8 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onShell: () -> Unit) {
             val own = app.engine.here
             var at by remember { mutableStateOf(if (own && s.engine == Settings.ENGINE) "" else s.engine) }
             Column(Modifier.imePadding().padding(horizontal = 20.dp), Arrangement.spacedBy(12.dp)) {
-                Text((if (own) "${s.phone.name} runs on the ${s.device}'s AI chip, inside this app. It loads when you start to write." else "${s.phone.name} runs on the ${s.device}'s AI chip in a program of its own, and this app talks to it at the address below.") +
-                    " ${app.engine.about} It leaves ten minutes after the last question, or 45 seconds after you go to another app, unless an agent is still working.", style = Type.small, color = c.soft)
+                Text((if (own) "${s.phone.name} runs on the ${s.device}'s ${app.engine.part(s.phone)}, inside this app. It loads when you start to write." else "${s.phone.name} runs on the ${s.device}'s AI chip in a program of its own, and this app talks to it at the address below.") +
+                    " ${app.engine.about(s.phone)} It leaves ten minutes after the last question, or 45 seconds after you go to another app, unless an agent is still working.", style = Type.small, color = c.soft)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) { Dot(if (e.on) c.good else c.warn, 8.dp); Text(if (e.on) "Connected to ${e.model}" else (e.why ?: "Not connected"), style = Type.small) }
                 if (own) Text("To use an engine elsewhere, enter its address. Leave it empty for the one in this app.", style = Type.small, color = c.faint)
                 Input(at, { at = it.trim() }, if (own) "This app's own" else Settings.ENGINE, style = Type.mono)

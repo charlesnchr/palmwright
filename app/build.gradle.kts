@@ -8,6 +8,8 @@ plugins {
 
 /** What differs from one computer to another stands in local.properties, which git ignores. */
 val local = Properties().apply { rootProject.file("local.properties").takeIf(File::exists)?.inputStream()?.use(::load) }
+/** The key of the releases, if it is on this computer. */
+val signing = Properties().apply { rootProject.file("signing.local.properties").takeIf(File::exists)?.inputStream()?.use(::load) }
 
 android {
     namespace = "app.palmwright"
@@ -16,10 +18,10 @@ android {
         applicationId = "app.palmwright"
         minSdk = 31
         targetSdk = 36
-        versionCode = 16
-        versionName = "0.9.0"
-        // Where an engine of one's own finds its model, besides the app's own folder. See run/Engine.kt.
-        buildConfigField("String", "ENGINE_MODEL", "\"${local.getProperty("palmwright.model", "/data/local/tmp/palmwright/model")}\"")
+        versionCode = 17
+        versionName = "0.10.0"
+        // Where a computer may have put Qwen4 for the Dimensity 9500. The app also looks in its own folder. See run/Engine.kt.
+        buildConfigField("String", "ENGINE_MODEL", "\"${local.getProperty("palmwright.model", "/data/local/tmp/palmwright/qwen4")}\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     flavorDimensions += "cpu"
@@ -27,11 +29,17 @@ android {
         create("arm64") { dimension = "cpu"; ndk { abiFilters += "arm64-v8a" } }
         create("x64") { dimension = "cpu"; ndk { abiFilters += "x86_64" } }
     }
+    signingConfigs {
+        if (signing.containsKey("store")) create("release") {
+            storeFile = file(signing.getProperty("store")); storePassword = signing.getProperty("password")
+            keyAlias = signing.getProperty("alias"); keyPassword = signing.getProperty("password")
+        }
+    }
     buildTypes {
         release {
             // The same code as in the tests. What R8 would save is nothing beside the server and the Linux system.
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
     packaging {

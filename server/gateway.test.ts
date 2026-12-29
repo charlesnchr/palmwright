@@ -125,3 +125,41 @@ test("other apps may use the model only while the user lets them, and only to ch
   await expect(get("/v1/models")).rejects.toThrow()
   g.stop(); engine.close()
 })
+
+test("a model with an engine of its own goes there, and the other engine makes room", async () => {
+  const words = new Tokenizer(new URL("../build/words.bin", import.meta.url).pathname), port = 5200 + Math.floor(Math.random() * 90)
+  const stand = async (model: string) => {
+    const heard: string[] = []
+    const engine = createServer((s) => {
+      s.on("error", () => {}).on("data", (d) => {
+        for (const line of String(d).split("\n").filter(Boolean)) {
+          heard.push(line.startsWith("GEN") ? "GEN" : line)
+          if (line.startsWith("ENGINE1")) s.write(`HELLO {"model": "${model}", "context": 32768}\n`)
+          if (line.startsWith("GEN ")) s.write("READ 0 9\nWORDS " + words.encode(model).join(" ") + "\nDONE stop {}\n")
+        }
+      })
+    }).listen(0, "127.0.0.1")
+    await new Promise((ok) => engine.on("listening", ok))
+    return { heard, port: (engine.address() as { port: number }).port, stop: () => engine.close() }
+  }
+  const small = await stand("small"), big = await stand("big"), at = (e: { port: number }) => ({ host: "127.0.0.1", port: e.port, secret: "s" })
+  const headers = { authorization: "Bearer x" }, both = { tokenizer: () => words, secret: "x", engine: at(small) }
+  const ask = (port: number, model?: string) => fetch(`http://127.0.0.1:${port}/v1/chat/completions`, { method: "POST", headers, body: JSON.stringify({ model, messages: [{ role: "user", content: "Hi" }] }) }).then((r) => r.json()).then((r: any) => r.choices[0].message.content)
+  const g = gateway({ ...both, port, big: at(big) })
+  await Bun.sleep(200)
+  await fetch(`http://127.0.0.1:${port}/rest?seconds=45&room=3000`, { method: "POST", headers })
+  expect(await ask(port, "qwen4")).toBe("big"); expect(await ask(port, "lfm3")).toBe("small"); expect(await ask(port, "any")).toBe("small")
+  expect(big.heard).toEqual(["ENGINE1 s", "ROOM 3000", "REST 45", "REST 45", "GEN", "REST 1", "REST 1"])
+  expect(small.heard).toEqual(["ENGINE1 s", "ROOM 3000", "REST 45", "REST 1", "REST 45", "GEN", "REST 45", "GEN"])
+  expect((await (await fetch(`http://127.0.0.1:${port}/v1/models`, { headers })).json() as any).data.map((m: any) => m.id)).toEqual(["small", "big"])
+  g.stop()
+  // If it is the one for new threads, it also answers other apps, which cannot know its name.
+  const h = gateway({ ...both, port: port + 100, big: { ...at(big), first: true } })
+  expect(await ask(port + 100, "any")).toBe("big"); expect(await ask(port + 100, "qwen3.5-2b")).toBe("small")
+  h.stop()
+  // Its model may not be here yet, or not yet be all here.
+  big.stop()
+  const i = gateway({ ...both, port: port + 200, big: { host: "127.0.0.1", port: 9, secret: "" } })
+  await Bun.sleep(200); expect((await (await fetch(`http://127.0.0.1:${port + 200}/status`, { headers })).json() as any).engine).toBe("ready"); expect(await ask(port + 200, "lfm3")).toBe("small")
+  i.stop(); small.stop()
+}, 15000)

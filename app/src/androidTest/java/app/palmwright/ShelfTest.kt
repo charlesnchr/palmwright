@@ -20,7 +20,8 @@ import org.junit.runner.RunWith
 import java.io.File
 import java.io.RandomAccessFile
 
-/** Gets models as a person would, from the real place. Before the app starts: adb shell setprop debug.palmwright.chip SM8635. It loads about 1 GB. */
+/** Gets models as a person would, from the real place. Before the app starts: adb shell setprop debug.palmwright.chip SM8635. It loads about 1 GB.
+ * [getsAModelOfManyFiles] is for MT6993 instead, and loads 20 GB. */
 @RunWith(AndroidJUnit4::class)
 class ShelfTest {
     private val tools = InstrumentationRegistry.getInstrumentation()
@@ -79,6 +80,25 @@ class ShelfTest {
         app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); Thread.sleep(800); shot("shelf-here")
         text("Delete").click(); text("Really delete").click(); until("it is gone") { shelf.file(offer) == null && app.engine.models.isEmpty() }
         assertTrue(folder.listFiles().orEmpty().isEmpty())
+    }
+
+    @Test fun getsAModelOfManyFiles() {
+        val o = shelf.offers.firstOrNull { it.list != null } ?: return println("only with debug.palmwright.chip MT6993")
+        val part = File(folder, "${o.file}.part"); val done = { (shelf.fetches[o.file] as? Fetch.Running)?.done ?: 0 }
+        open(); text(o.ref.name); shot("big-list")
+        main { app.fetch(o) }; until("it loads", 60_000) { done() > 300_000_000 }; shot("big-loads")
+        main { shelf.stop(o) }; until("it stopped", 40_000) { !shelf.busy }
+        val kept = main { shelf.kept(o) }; assertTrue("$kept", kept > 100_000_000); shot("big-stopped")
+        text("Go on").click(); until("it goes on", 30_000) { done() > kept }
+        shell("svc wifi disable"); shell("svc data disable"); Thread.sleep(6000); shell("svc wifi enable"); shell("svc data enable")
+        until("it goes on after the network was gone", 90_000) { done() > kept + 500_000_000 }
+        // A piece that is damaged after it came is found at the end, and fetched again.
+        val (number, _) = File(part, "pieces.done").readLines()[0].split(' ')
+        var name = ""; var at = -1; val first = app.assets.open(o.list!!).bufferedReader().readLines().first { l -> if (l.startsWith("F ")) name = l.split(' ')[1] else at++; !l.startsWith("F ") && at == number.toInt() }.split(' ')[0].toLong()
+        RandomAccessFile(File(part, name), "rw").use { it.seek(first); val b = it.read(); it.seek(first); it.write(b xor 1) }
+        until("it is here", 2_400_000) { shelf.fetches[o.file] is Fetch.Failed || shelf.file(o) != null }
+        assertEquals(null, main { shelf.fetches[o.file] }); assertTrue(!part.exists()); assertEquals(o.ref, main { app.settings.phone }); shot("big-here")
+        if (InstrumentationRegistry.getArguments().getString("keep") != null) Runtime.getRuntime().halt(0) // Leave it there, so that a computer can compare the files.
     }
 
     @Test fun refusesADamagedFile() {

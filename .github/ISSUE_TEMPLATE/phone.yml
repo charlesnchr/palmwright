@@ -1,0 +1,22 @@
+name: How it runs on my phone
+description: So far one phone and one tablet have been tried. A report helps, also if everything works.
+title: "Phone: "
+labels: [phone]
+body:
+  - type: input
+    id: phone
+    attributes:
+      label: Phone, chip and memory
+      placeholder: Xiaomi 13, Snapdragon 8 Gen 2, 12 GB
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Model and speed
+      description: The app shows tokens a second while the model writes.
+      placeholder: Qwen3.5 2B, 25 tokens/s
+  - type: textarea
+    id: what
+    attributes:
+      label: What worked and what did not

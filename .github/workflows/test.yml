@@ -1,0 +1,19 @@
+name: test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2.2.0
+        with:
+          bun-version: 1.4.4
+      - name: The model's word list, which git does not hold
+        run: |
+          mkdir -p build
+          curl -fL --retry 3 -sS -o build/tiktoken.model https://huggingface.co/Qwen/Qwen4-35B-A3B/resolve/main/tiktoken.model
+          python3 server/words.py build/tiktoken.model build/words.bin
+      - run: bun test
+        working-directory: server

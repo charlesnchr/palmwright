@@ -1,64 +1,60 @@
 package app.palmwright.run
 
 import android.content.Context
-import android.util.Log
+import android.os.Build
 import app.palmwright.BuildConfig
+import app.palmwright.data.ModelRef
 import app.palmwright.data.Settings
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 import java.io.File
-import java.net.InetAddress
-import java.net.ServerSocket
-import java.security.SecureRandom
 
-/**
- * The model on the phone's own AI chip, as a program of this app. What runs all the time is only its keeper, which holds a port and
- * 12 MB. It loads the model when somebody asks, and the model leaves again. The program itself is not part of this project.
- */
-class Engine(private val context: Context, private val scope: CoroutineScope) : Chip {
-    private val program = File(context.applicationInfo.nativeLibraryDir, "libengine.so")
-    /** Where the model's files may lie. The app only reads them. */
-    private val folder = listOf(File(context.filesDir, "model"), File(BuildConfig.ENGINE_MODEL)).firstOrNull { File(it, "grams.records").canRead() && File(it, "experts.index").canRead() }
-    override val here = folder != null && program.canExecute()
-    /** For tests from a computer: `adb shell setprop debug.palmwright "PORT SECRET"` before the app starts. No other app can set that. */
-    private val given = runCatching { ProcessBuilder("getprop", "debug.palmwright").start().inputStream.bufferedReader().readText().trim().split(' ') }.getOrNull()?.takeIf { it.size == 2 }
-    /** Two ports in a row, the second for the model itself. Other apps can reach them, but do not know the secret. */
-    private val port = given?.get(0)?.toIntOrNull() ?: (1..50).firstNotNullOfOrNull {
-        val p = 20000 + SecureRandom().nextInt(12000)
-        val home = InetAddress.getByName("127.0.0.1")
-        runCatching { ServerSocket(p, 1, home).use { ServerSocket(p + 1, 1, home).close() }; p }.getOrNull()
-    } ?: 21900
-    override val secret = given?.get(1) ?: ByteArray(24).also(SecureRandom()::nextBytes).joinToString("") { "%02x".format(it) }
-    override val address = "127.0.0.1:$port"
-    override val models = listOf(Settings.PHONE)
-    override val room = Settings.CONTEXT
-    override val about = "It takes most of the phone's memory, so other apps may close while you use it."
-    override val log = ArrayDeque<String>()
+/** A program of this app that runs models on this device: [Dimensity] or [Llama]. */
+interface Engine {
+    /** Whether this device can run it. */
+    val here: Boolean
+    /** The models that it runs, and where to get them. */
+    val offers: List<Offer>
+    /** Whether they run on the AI chip and not on the CPU. */
+    val onNpu: Boolean
+    /** What the settings say about one of them. */
+    fun about(m: ModelRef): String
+    /** Let go of a model before its files are deleted. False if it is answering a question. */
+    fun release(id: String): Boolean
+    val address: String
+    val secret: String
+    /** The last lines that it wrote, for when something goes wrong. */
+    val log: ArrayDeque<String>
+    fun start()
+}
 
-    override fun start() {
-        if (here) scope.launch(Dispatchers.IO) {
-            val own = File(context.filesDir, "engine").apply { mkdirs() }
-            var short = 0
-            while (isActive && short < 5) {
-                val began = System.currentTimeMillis()
-                try { run(own) } catch (e: java.io.IOException) { Log.e("palmwright", "the engine", e) }
-                short = if (System.currentTimeMillis() - began < 15_000) short + 1 else 0
-                delay(1000L * (short + 1))
-            }
-        }
-    }
-    private fun run(own: File) {
-        // 256 places for the experts of a layer at most, and 1,250 MiB for others until the app says how much, see App.rest.
-        val p = ProcessBuilder(program.path, "grams.records", "256", "1250", "serve", "$port").directory(folder).redirectErrorStream(true).apply {
-            environment().putAll(mapOf("KEEP" to "1", "IDLE" to "600", "CONTEXT" to "32768", "MAIN" to "64", "LEFT" to "1000", "SECRET" to secret, "OWN" to own.path, "LIFE" to "0"))
-        }.start()
-        p.inputStream.bufferedReader().forEachLine { line ->
-            synchronized(log) { log += line; while (log.size > 200) log.removeFirst() }
-            Log.i("palmwright.engine", line)
-        }
-        Log.i("palmwright", "the engine's keeper ended with ${p.waitFor()}")
+/** All that can run a model on this device. A Dimensity 9500 has two engines, every other phone one, and an emulator none. */
+class Chips(context: Context, scope: CoroutineScope) {
+    /** What the maker calls the chip. In an emulator a test build can say that it is another one: `adb shell setprop debug.palmwright.chip MT6993`, or SM8635. */
+    private val chip = prop("debug.palmwright.chip").takeIf { BuildConfig.DEBUG && it.isNotEmpty() } ?: Build.SOC_MODEL.substringBefore('-')
+    val big = Dimensity(context, scope, chip) { shelf!! }.takeIf { it.here }
+    val small = Llama(context, scope, chip) { shelf!! }.takeIf { it.here }
+    private val engines = listOfNotNull(big, small)
+    val here = engines.isNotEmpty()
+    /** Where to get models, and which are here. The app only reads those that a computer has put there. */
+    val shelf: Shelf? = if (here) Shelf(context, scope, engines.flatMap { it.offers }, File(context.filesDir, "model")) { o ->
+        if (o.list != null) listOf(File(BuildConfig.ENGINE_MODEL)) else FOLDERS.map { File(it, o.file) }
+    } else null
+    /** The models that are on this device, the one for new threads first. */
+    val models get() = shelf?.run { offers.filter { file(it) != null }.map(Offer::ref) } ?: known
+    /** All models that it could run, whether they are here or not. */
+    val known: List<ModelRef> = shelf?.offers?.map(Offer::ref) ?: listOf(Settings.PHONE)
+    /** Tokens that a chat may have. */
+    val room = Settings.CONTEXT
+    private fun of(id: String) = engines.firstOrNull { e -> e.offers.any { it.ref.id == id } }
+    /** Which part of the device runs this model. */
+    fun part(m: ModelRef) = if (of(m.id)?.onNpu != false) "AI chip" else "processor"
+    fun about(m: ModelRef) = of(m.id)?.about(m) ?: ""
+    fun release(id: String) = of(id)?.release(id) ?: true
+    val log get() = engines.flatMap { it.log }
+    fun start() = engines.forEach(Engine::start)
+
+    companion object {
+        private val FOLDERS = listOf("/data/local/tmp/palmwright", "/data/local/tmp/sd/gguf")
+        fun prop(name: String) = runCatching { ProcessBuilder("getprop", name).start().inputStream.bufferedReader().readText().trim() }.getOrDefault("")
     }
 }

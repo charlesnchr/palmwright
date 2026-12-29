@@ -8,12 +8,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.palmwright.data.Settings
 import app.palmwright.data.Store
-import app.palmwright.run.Chip
-import app.palmwright.run.Engine
+import app.palmwright.run.Chips
 import app.palmwright.run.Linux
 import app.palmwright.run.Offer
 import app.palmwright.run.Server
-import app.palmwright.run.Snapdragon
 import app.palmwright.run.WorkService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,7 +23,7 @@ class App : Application() {
     lateinit var linux: Linux
     lateinit var store: Store
     lateinit var server: Server
-    lateinit var engine: Chip
+    lateinit var engine: Chips
     /** Whether the user looks at the app now. */
     var visible = false
         set(v) { field = v; rest(); if (v && settings.share) WorkService.share(this) }
@@ -50,11 +48,15 @@ class App : Application() {
     /** Fetch a model, and use it if it is the first. */
     fun fetch(o: Offer) {
         val shelf = engine.shelf ?: return
-        shelf.fetch(o) { val first = engine.models.size == 1; listModels(); if (first) settings.phone = o.ref }
+        shelf.fetch(o) {
+            val first = engine.models.size == 1; listModels()
+            // The bridge has to hear which engine other apps mean, see Server.run. Nobody can be waiting for an answer yet.
+            if (first && settings.phone != o.ref) { settings.phone = o.ref; server.restart() }
+        }
         WorkService.share(this)
     }
     fun remove(o: Offer) {
-        if (!engine.release(o.ref.id)) { store.notice = Store.Notice("The model is answering a question. Try again after it"); return }
+        if (store.engine.state != "idle" || !engine.release(o.ref.id)) { store.notice = Store.Notice("The model is answering a question. Try again after it"); return }
         engine.shelf?.remove(o) { listModels() }
     }
 
@@ -63,7 +65,7 @@ class App : Application() {
         settings = Settings(this)
         linux = Linux(this)
         store = Store(scope)
-        engine = (Snapdragon(this, scope).takeIf { it.here } ?: Engine(this, scope)).also(Chip::start)
+        engine = Chips(this, scope).also(Chips::start)
         listModels()
         server = Server(this, scope, settings, linux, engine) { store.connect(it); if (settings.share) share() }
         store.onWork = { thread, running -> WorkService.update(this, thread, running); if (!running && !visible) rest() }

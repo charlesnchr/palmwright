@@ -34,7 +34,7 @@ sealed class ServerState {
 }
 
 /** opencode's server as a program of its own inside the small Linux system. It is started again when it ends. */
-class Server(private val context: Context, private val scope: CoroutineScope, private val settings: Settings, private val linux: Linux, private val engine: Chip, private val onReady: (Client) -> Unit) {
+class Server(private val context: Context, private val scope: CoroutineScope, private val settings: Settings, private val linux: Linux, private val engine: Chips, private val onReady: (Client) -> Unit) {
     var state by mutableStateOf<ServerState>(if (linux.ready) ServerState.Starting else ServerState.Unpacking(0f))
         private set
     private val secret = ByteArray(24).also(SecureRandom()::nextBytes).joinToString("") { "%02x".format(it) }
@@ -86,15 +86,17 @@ class Server(private val context: Context, private val scope: CoroutineScope, pr
         linux.names()
         val (port, gate) = ServerSocket(0).use { a -> ServerSocket(0).use { b -> a.localPort to b.localPort } }
         val own = engine.here && settings.engine == Settings.ENGINE // Unless the user has named another one.
+        val main = if (own) engine.small ?: engine.big else null; val big = engine.big?.takeIf { own && it !== main }
         val began = System.currentTimeMillis()
         val p = withContext(Dispatchers.IO) {
             ProcessBuilder(linux.command(File(linux.lib, "libopencode.so").path)).directory(linux.home).redirectErrorStream(true).apply {
                 environment().clear()
                 environment().putAll(linux.environment(mapOf(
                     "OPENCODE_PASSWORD" to secret, "PALMWRIGHT_PORT" to "$port", "PALMWRIGHT_GATEWAY_PORT" to "$gate", "PALMWRIGHT_WORDS" to "/root/.palmwright/words.bin",
-                    "PALMWRIGHT_ENGINE" to if (own) engine.address else settings.engine, "PALMWRIGHT_ENGINE_SECRET" to if (own) engine.secret else settings.engineSecret,
+                    "PALMWRIGHT_ENGINE" to (main?.address ?: settings.engine), "PALMWRIGHT_ENGINE_SECRET" to (main?.secret ?: settings.engineSecret),
                     "OPENCODE_DISABLE_FFF" to "1", "OPENCODE_DISABLE_MODELS_FETCH" to "1", "OPENCODE_CLIENT" to "palmwright",
-                ) + if (settings.exaKey.isBlank()) emptyMap() else mapOf("EXA_API_KEY" to settings.exaKey)))
+                ) + (big?.let { mapOf("PALMWRIGHT_BIG" to "${it.address} ${it.secret}", "PALMWRIGHT_BIG_FIRST" to if (settings.phone.id == it.offers[0].ref.id) "1" else "") } ?: emptyMap()) +
+                    if (settings.exaKey.isBlank()) emptyMap() else mapOf("EXA_API_KEY" to settings.exaKey)))
             }.start()
         }
         process = p

@@ -17,5 +17,5 @@ X
   mkdir -p "$here/../app/src/$name/assets"; cp "$build/linux/$name.tgz" "$here/../app/src/$name/assets/linux.tgz"
   ls -la "$to"
 done
-cp "$build/words.bin" "$here/../server/qwen3.5.jinja" "$here/../server/plugins/pocket.ts" "$here/../app/src/main/assets/"
+cp "$build/words.bin" "$here/../models/qwen4.txt" "$here/../server/qwen3.5.jinja" "$here/../server/plugins/pocket.ts" "$here/../app/src/main/assets/"
 "$bin/llvm-readelf" -d "$here/../app/src/arm64/jniLibs/arm64-v8a/libproot.so" | grep -E 'NEEDED|RUNPATH'

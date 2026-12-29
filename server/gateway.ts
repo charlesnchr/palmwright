@@ -113,8 +113,21 @@ export const taste = (body: any, thinks: boolean) => {
   return Object.entries(some).filter(([k, v]) => v || k === "t").map(([k, v]) => `${k}=${Number(v.toFixed(4))}`).join(" ")
 }
 
-export function gateway(options: { tokenizer: () => Tokenizer; port: number; secret: string; engine: { host: string; port: number; secret: string }; name?: string }) {
-  const engine = new Engine(options.engine.host, options.engine.port, options.engine.secret)
+type At = { host: string; port: number; secret: string }
+/** The model that has an engine of its own, see run/Dimensity.kt. */
+const BIG = "qwen4"
+/** `big` is a second engine, for that model only. `first` says that it also answers for names that nobody here knows. */
+export function gateway(options: { tokenizer: () => Tokenizer; port: number; secret: string; engine: At; big?: At & { first?: boolean } }) {
+  const main = new Engine(options.engine.host, options.engine.port, options.engine.secret)
+  const big = options.big && new Engine(options.big.host, options.big.port, options.big.secret), engines = big ? [main, big] : [main]
+  const of = (model: string) => (big && (model === BIG || (options.big!.first && !/^(qwen3|lfm)/.test(model))) ? big : main)
+  let seconds = 600 // How long an engine may stay without a question, as the app last said.
+  /** Have the one for this model answer. The phone has no room for both, so the other one leaves soon. */
+  const turn = async (model: string) => {
+    const engine = of(model), other = engines.find((e) => e !== engine)
+    if (other?.hello) { await other.tell("REST 1").catch(() => {}); await engine.tell(`REST ${seconds}`) }
+    return engine
+  }
   let status: Status = { engine: "off", state: "idle" }
   // Whoever watches gets the state, and the arguments of a tool while the model writes them: opencode reports those only once
   // they are complete, which for a long file is late.
@@ -123,10 +136,12 @@ export function gateway(options: { tokenizer: () => Tokenizer; port: number; sec
   const tell = (s: Partial<Status>) => { status = { ...status, ...s }; show({ type: "status", ...status }) }
   const look = async () => {
     if (status.state !== "idle") return
-    try { await engine.open(); tell({ engine: "ready", model: engine.hello?.model, context: engine.hello?.context, why: undefined }) }
-    catch (e) { tell({ engine: "off", why: (e as Error).message }) }
+    const all = await Promise.allSettled(engines.map((e) => e.open()))
+    const engine = (options.big?.first && big?.hello ? big : undefined) ?? engines.find((e) => e.hello)
+    if (engine) tell({ engine: "ready", model: engine.hello?.model, context: engine.hello?.context, why: undefined })
+    else tell({ engine: "off", why: (all[0] as PromiseRejectedResult).reason?.message })
   }
-  const timer = setInterval(() => { if (!engine.hello || status.engine === "off") void look() }, 3000)
+  const timer = setInterval(() => { if (engines.some((e) => !e.hello) || status.engine === "off") void look() }, 3000)
   void look()
 
   // What the model wrote, as its own numbers. Written again from the text they could differ, and then the engine would have to
@@ -145,6 +160,7 @@ export function gateway(options: { tokenizer: () => Tokenizer; port: number; sec
   const chat = async (body: any, signal: AbortSignal, send: (delta: any, finish?: string, usage?: any) => void) => {
     const tools: Tool[] = body.tools ?? []
     const effort: Effort = EFFORT.has(body.reasoning_effort) ? body.reasoning_effort : "off"
+    const engine = await turn(name(body.model))
     await engine.open()
     const asked = performance.now()
     if (engine.hello?.chat) {
@@ -229,13 +245,14 @@ export function gateway(options: { tokenizer: () => Tokenizer; port: number; sec
       new Response(new ReadableStream({ start: (c) => { let open = true; start((o) => { if (open) try { c.enqueue(encoder.encode(`data: ${typeof o === "string" ? o : JSON.stringify(o)}\n\n`)) } catch { open = false } }, () => { if (open) { open = false; try { c.close() } catch {} } }) }, cancel: stop }), { headers: { "content-type": "text/event-stream", "cache-control": "no-store" } })
     if (pathname === "/status") return Response.json(status)
     if (pathname === "/status/stream") { let w: (o: object) => void; return events((say) => { w = say; watchers.add(w); w({ type: "status", ...status }) }, () => watchers.delete(w)) }
-    if (pathname === "/wake") { await engine.wake(name(new URL(request.url).searchParams.get("model"))).catch(() => {}); return new Response(null, { status: 204 }) }
+    if (pathname === "/wake") { const model = name(new URL(request.url).searchParams.get("model")); await turn(model).then((e) => e.wake(model)).catch(() => {}); return new Response(null, { status: 204 }) }
     if (pathname === "/rest") {
       const said = new URL(request.url).searchParams, lines = (["room", "seconds"] as const).flatMap((k) => (/^\d+$/.test(said.get(k) ?? "") ? `${k === "room" ? "ROOM" : "REST"} ${said.get(k)}` : []))
-      if (lines.length) await engine.tell(lines.join("\n")).catch(() => {})
+      if (said.get("seconds")) seconds = Number(said.get("seconds")) || seconds
+      if (lines.length) await Promise.allSettled(engines.filter((e) => e.hello || e === main).map((e) => e.tell(lines.join("\n"))))
       return new Response(null, { status: 204 })
     }
-    if (pathname === "/v1/models") return Response.json({ object: "list", data: [{ id: engine.hello?.model ?? "none", object: "model" }] })
+    if (pathname === "/v1/models") return Response.json({ object: "list", data: engines.filter((e) => e.hello || e === main).map((e) => ({ id: e.hello?.model ?? "none", object: "model" })) })
     if (pathname !== "/v1/chat/completions" || request.method !== "POST") return new Response("Not here", { status: 404 })
     const body: any = await request.json()
     const id = `chatcmpl-${crypto.randomUUID()}`, created = Math.floor(Date.now() / 1000), model = body.model
@@ -263,5 +280,5 @@ export function gateway(options: { tokenizer: () => Tokenizer; port: number; sec
     }, () => gone.abort())
   }
   const server = Bun.serve({ port: options.port, hostname: "127.0.0.1", idleTimeout: 0, fetch: (request) => answer(request, options.secret, true) })
-  return { port: server.port, stop: () => { clearInterval(timer); engine.stop(); void open?.stop(true); void server.stop(true) } }
+  return { port: server.port, stop: () => { clearInterval(timer); for (const e of engines) e.stop(); void open?.stop(true); void server.stop(true) } }
 }
