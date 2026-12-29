@@ -1,7 +1,7 @@
 <p align="center"><img src="pictures/banner.webp" width="100%" alt="Palmwright, a coding agent that runs on your phone. A phone shows the lines that the agent changed in a file."></p>
 
 <p align="center">
-<a href="#get-it">Get it</a> &nbsp;·&nbsp;
+<a href="https://github.com/charlesnchr/palmwright/releases/latest"><b>Download the APK</b></a> &nbsp;·&nbsp;
 <a href="#models">Models</a> &nbsp;·&nbsp;
 <a href="#how-it-works">How it works</a> &nbsp;·&nbsp;
 <a href="#build-it">Build it</a> &nbsp;·&nbsp;
