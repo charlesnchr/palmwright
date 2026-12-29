@@ -1,4 +1,4 @@
-<p align="center"><img src="pictures/banner.webp" width="100%" alt="Palmwright. A coding agent that lives in your phone. A drawing of an open hand that holds a small workshop."></p>
+<p align="center"><img src="pictures/banner.webp" width="100%" alt="Palmwright, a coding agent that runs on your phone. A phone shows the lines that the agent changed in a file."></p>
 
 <p align="center">
 <a href="#models">Models</a> &nbsp;·&nbsp;
@@ -9,13 +9,13 @@
 
 Palmwright is an Android app with a coding agent inside. It reads your files, changes them, runs commands and shows you what it did. The model can run on the phone's own AI chip, so your code need not leave the device. It needs no root, no account and no server of ours.
 
-![A person asks why the median of a list is wrong. The agent reads the file, fixes the bug, runs a test, says what it did, and shows the changed lines.](pictures/demo.webp)
+<p align="center"><img src="pictures/demo.webp" width="340" alt="A snake game ends when the snake hits the edge. A person asks for the snake to come out on the other side. The agent reads the file, changes it and says so. The game runs again, and now the snake goes through the edges."></p>
 
-<p align="center"><sub>Real time, one take. Recorded in an emulator, with the model on a PC held to the speeds measured on a Snapdragon tablet.</sub></p>
+The model here is Qwen3.5 4B. The 20 seconds in which it works are shown at four times the speed, and pauses are cut. It was recorded in an emulator, with the model on a PC held to the 15.7 tokens a second that it writes on a Snapdragon tablet. How fast it reads there is an estimate.
 
 The agent is [opencode](https://github.com/anomalyco/opencode) with all its tools. Around it are a small Linux system for its commands and an app made for a small screen.
 
-![Three screens. The list of models with a download at 38%. A question whether the agent may run a command. A terminal with git and Python.](pictures/screens.webp)
+<p align="center"><img src="pictures/screens.webp" width="88%" alt="Three phones. The list of models with a download at 38%. A question whether the agent may run a command. A terminal with git and Python."></p>
 
 ## What it needs
 
