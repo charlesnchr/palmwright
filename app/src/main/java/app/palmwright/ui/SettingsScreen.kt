@@ -146,6 +146,7 @@ fun SettingsScreen(app: App, onBack: () -> Unit, onShell: () -> Unit) {
 
 private val MADE_WITH = listOf(
     "llama.cpp" to "Runs the model on a Snapdragon. MIT licence", "opencode" to "The agent and its tools. MIT licence", "Bun" to "Runs opencode on Android. MIT licence", "Alpine Linux" to "The system in which commands run. Various free licences",
+    "RaTeX" to "Draws the formulas, with KaTeX's fonts. MIT licence, fonts OFL",
     "proot" to "Lets it run without root. GPL 2", "Termux" to "The terminal and the Android build of proot. Apache 2.0 and GPL", "Qwen4 and LFM3" to "The models. Apache 2.0, and Liquid AI's own licence",
     "T3 Code" to "The look of this app follows it. MIT licence", "DM Sans and JetBrains Mono" to "The typefaces. Open Font License", "Lucide" to "The icons. ISC licence", "Jetpack Compose, OkHttp, commonmark-java" to "Apache 2.0 and BSD licences",
 )

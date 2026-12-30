@@ -76,7 +76,8 @@ import kotlinx.coroutines.launch
 sealed class Feed(val key: String) {
     class User(val said: Said) : Feed(said.id)
     class Step(val part: Part) : Feed(part.key)
-    class Say(val words: Words, val last: Boolean) : Feed(words.key)
+    /** `whole` once nothing more comes and nothing was cut off. */
+    class Say(val words: Words, val whole: Boolean) : Feed(words.key)
     class Folded(val turn: String, val took: Long, val steps: Int) : Feed("fold$turn")
     class Trouble(id: String, val text: String) : Feed("trouble$id")
     class Foot(id: String, val answers: List<Answer>, val outcome: String, val changes: List<Change>, val text: String) : Feed("foot$id")
@@ -99,10 +100,10 @@ fun rows(messages: List<Message>, running: Boolean, open: Map<String, Boolean>):
             if (work.isNotEmpty()) {
                 val steps = work.count { it is ToolUse }
                 out += Feed.Folded(id, (turn.last().ended ?: end?.time ?: turn.last().time) - (first?.time ?: turn.first().time), steps)
-                if (open[id] == true) work.forEach { p -> out += if (p is Words) Feed.Say(p, false) else Feed.Step(p) }
+                if (open[id] == true) work.forEach { p -> out += if (p is Words) Feed.Say(p, true) else Feed.Step(p) }
             }
             val words = parts.drop(lastWork + 1).filterIsInstance<Words>()
-            words.forEach { out += Feed.Say(it, true) }
+            words.forEach { out += Feed.Say(it, end?.outcome != "interrupted") }
             val problem = (end?.error ?: turn.lastOrNull()?.error).takeIf { end?.outcome != "interrupted" }
             if (problem != null) out += Feed.Trouble(id, problem)
             val changes = parts.filterIsInstance<ToolUse>().flatMap { t -> t.files.ifEmpty { listOfNotNull(t.written("")) } }
@@ -237,7 +238,7 @@ private fun RowView(row: Feed, thread: Thread, open: MutableMap<String, Boolean>
             } }
         }
         is Feed.Step -> WorkRow(row.part, thread.folder, onFile)
-        is Feed.Say -> SelectionContainer { Markdown(row.words.text, Modifier.padding(horizontal = 6.dp, vertical = 7.dp)) }
+        is Feed.Say -> SelectionContainer { Markdown(row.words.text, Modifier.padding(horizontal = 6.dp, vertical = 7.dp), growing = !row.whole) }
         is Feed.Folded -> Fold("Worked for ${span(row.took)}" + if (row.steps > 1) " in ${row.steps} steps" else "", open[row.turn] == true) { open[row.turn] = open[row.turn] != true }
         is Feed.Trouble -> Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(RoundedCornerShape(14.dp)).background(c.badBack).padding(14.dp), Arrangement.spacedBy(10.dp)) { Icon(Icons.TriangleAlert, 17.dp, c.bad, Modifier.padding(top = 1.dp)); SelectionContainer { Text(row.text, style = Type.small) } }
         is Feed.Foot -> Foot(row, onChanges)

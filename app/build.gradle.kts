@@ -18,8 +18,8 @@ android {
         applicationId = "app.palmwright"
         minSdk = 31
         targetSdk = 36
-        versionCode = 17
-        versionName = "0.10.0"
+        versionCode = 18
+        versionName = "0.11.0"
         // Where a computer may have put Qwen4 for the Dimensity 9500. The app also looks in its own folder. See run/Engine.kt.
         buildConfigField("String", "ENGINE_MODEL", "\"${local.getProperty("palmwright.model", "/data/local/tmp/palmwright/qwen4")}\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -69,6 +69,7 @@ dependencies {
     implementation("org.commonmark:commonmark-ext-gfm-strikethrough:0.33.0")
     implementation("org.commonmark:commonmark-ext-autolink:0.33.0")
     implementation("org.commonmark:commonmark-ext-task-list-items:0.33.0")
+    implementation("io.github.erweixin:ratex-android:0.1.16")
     implementation("com.github.termux.termux-app:terminal-view:v0.118.3")
     implementation("com.github.termux.termux-app:terminal-emulator:v0.118.3")
     testImplementation("junit:junit:4.13.2")

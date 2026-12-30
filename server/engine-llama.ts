@@ -49,7 +49,9 @@ createServer((s) => {
               if (!e.startsWith("data: ")) continue
               const o = JSON.parse(e.slice(6))
               if (o.prompt_progress) { say(`READ ${o.prompt_progress.processed} ${o.prompt_progress.total}`); continue }
-              if (o.tokens?.length) { words.push(...o.tokens); say(`WORDS ${o.tokens.join(" ")}`) }
+              // llama-server leaves out the first tokens of a letter that is made of several, so such a text is taken apart again.
+              const some: number[] = /[^\x00-\x7f]/.test(o.content ?? "") ? ((await (await fetch(`${llama}/tokenize`, { method: "POST", signal, body: JSON.stringify({ content: o.content }) })).json()) as any).tokens : (o.tokens ?? [])
+              if (some.length) { words.push(...some); say(`WORDS ${some.join(" ")}`) }
               if (o.stop) reason = o.stop_type === "limit" ? "length" : "stop"
             }
           }

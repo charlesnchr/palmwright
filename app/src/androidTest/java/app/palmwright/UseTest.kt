@@ -9,8 +9,13 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
+import app.palmwright.data.Answer
+import app.palmwright.data.Words
 import app.palmwright.run.ServerState
 import app.palmwright.ui.Appearance
+import app.palmwright.ui.Block
+import app.palmwright.ui.Dark
+import app.palmwright.ui.blocks
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -104,6 +109,14 @@ class UseTest {
         find(By.text(Pattern.compile("Wrote"))).click(); Thread.sleep(500); shot("chat-file")
         label("More").click(); shot("chat-menu"); text("Changes").click(); Thread.sleep(800); shot("changes")
         device.pressBack(); Thread.sleep(500); device.pressBack(); Thread.sleep(600); shot("home")
+    }
+
+    @Test fun writesFormulas() {
+        text("New thread").click(); say("Without files or tools: what is the softmax function, and what is its gradient?")
+        fun said() = app.store.threads.values.maxByOrNull { it.created }?.messages.orEmpty().filterIsInstance<Answer>().flatMap { it.parts }.filterIsInstance<Words>().joinToString("\n") { it.text }
+        until("a formula has begun", 60_000) { Regex("""\$\$[^$]*\\frac""").containsMatchIn(said()) }; shot("maths-chat-working")
+        idle(90_000); shot("maths-chat")
+        assertTrue(said(), blocks(said(), Dark).any { it is Block.Maths })
     }
 
     @Test fun plansSearchesAndEdits() {

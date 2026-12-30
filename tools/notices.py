@@ -28,6 +28,8 @@ PARTS = [
     ("Qwen4's word list", "Apache-2.0", "https://huggingface.co/Qwen/Qwen4-35B-A3B, tiktoken.model in another form, see server/words.py"),
     ("Jetpack Compose, AndroidX, Kotlin, OkHttp", "Apache-2.0", "https://developer.android.com, https://kotlinlang.org, https://github.com/square/okhttp"),
     ("commonmark-java", "BSD-2-Clause", "https://github.com/commonmark/commonmark-java"),
+    ("RaTeX 0.1.16, made after KaTeX", "MIT", "https://github.com/erweixin/RaTeX, unchanged, draws the formulas"),
+    ("KaTeX's fonts", "OFL-1.1", "https://github.com/KaTeX/katex-fonts, unchanged, licences/katex-fonts.txt"),
     ("DM Sans, JetBrains Mono", "OFL-1.1", "licences/dm-sans.txt, licences/jetbrains-mono.txt"),
     ("Lucide icons", "ISC", "licences/lucide.txt"),
 ]

@@ -71,6 +71,7 @@ import org.commonmark.node.SoftLineBreak
 import org.commonmark.node.StrongEmphasis
 import org.commonmark.node.Text as TextNode
 import org.commonmark.node.ThematicBreak
+import org.commonmark.parser.IncludeSourceSpans
 import org.commonmark.parser.Parser
 
 /** Markdown as plain values. Those that stay the same while a reply grows are not drawn again. */
@@ -81,35 +82,65 @@ sealed class Block {
     data class Fence(val code: String, val language: String) : Block()
     data class Items(val numbers: Int?, val tight: Boolean, val items: List<Entry>) : Block()
     data class Quote(val blocks: List<Block>) : Block()
+    /** On lines of its own. The text holds only the formula. */
+    data class Maths(val text: AnnotatedString) : Block()
     data class Grid(val rows: List<List<AnnotatedString>>) : Block()
     data object Rule : Block()
 }
 data class Entry(val done: Boolean?, val blocks: List<Block>)
 
-private val parser = listOf(TablesExtension.create(), StrikethroughExtension.create(), AutolinkExtension.create(), TaskListItemsExtension.create()).let { Parser.builder().extensions(it).build() }
+private val extensions = listOf(TablesExtension.create(), StrikethroughExtension.create(), AutolinkExtension.create(), TaskListItemsExtension.create())
+private val parser = Parser.builder().extensions(extensions + Maths()).build()
+private val plain = Parser.builder().extensions(extensions).build()
 private val Node.children get() = generateSequence(firstChild) { it.next }
 
-fun blocks(text: String, c: Colors): List<Block> = parser.parse(text).children.mapNotNull { block(it, c) }.toList()
-
-private fun block(n: Node, c: Colors): Block? = when (n) {
-    is Paragraph -> Block.Para(inline(n, c))
-    is Heading -> Block.Head(n.level, inline(n, c))
-    is FencedCodeBlock -> Block.Fence(n.literal.trimEnd('\n'), n.info.orEmpty().substringBefore(' ').trim())
-    is IndentedCodeBlock -> Block.Fence(n.literal.trimEnd('\n'), "")
-    is HtmlBlock -> Block.Fence(n.literal.trimEnd('\n'), "html")
-    is BulletList -> Block.Items(null, n.isTight, n.children.filterIsInstance<ListItem>().map { entry(it, c) }.toList())
-    is OrderedList -> Block.Items(n.markerStartNumber ?: 1, n.isTight, n.children.filterIsInstance<ListItem>().map { entry(it, c) }.toList())
-    is BlockQuote -> Block.Quote(n.children.mapNotNull { block(it, c) }.toList())
-    is ThematicBreak -> Block.Rule
-    is TableBlock -> Block.Grid(n.children.flatMap { it.children }.filterIsInstance<TableRow>().map { r -> r.children.filterIsInstance<TableCell>().map { inline(it, c) }.toList() }.toList())
-    else -> null
+/** @param growing whether more of the text is coming. Then a formula at its end shows as far as it goes. */
+fun blocks(text: String, c: Colors, growing: Boolean = false): List<Block> {
+    if (!growing) return blocks(parser.parse(text), c, null)
+    val maths = Maths(text.trimEnd().length)
+    return blocks(Parser.builder().extensions(extensions + maths).includeSourceSpans(IncludeSourceSpans.BLOCKS_AND_INLINES).build().parse(text), c, maths)
 }
-private fun entry(n: ListItem, c: Colors) = Entry((n.firstChild as? TaskListItemMarker)?.isChecked ?: (n.firstChild?.firstChild as? TaskListItemMarker)?.isChecked, n.children.mapNotNull { block(it, c) }.toList())
+private fun blocks(n: Node, c: Colors, growing: Maths?): List<Block> = n.children.flatMap { block(it, c, growing) }.toList()
 
-private fun inline(n: Node, c: Colors): AnnotatedString = buildAnnotatedString {
+private fun block(n: Node, c: Colors, growing: Maths?): List<Block> = when (n) {
+    is Paragraph -> paragraph(n, c)
+    is FormulaBlock -> formula(n, c, growing)
+    is Heading -> listOf(Block.Head(n.level, inline(n.children, c)))
+    is FencedCodeBlock -> n.info.orEmpty().substringBefore(' ').trim().let { l -> if (l == "math") maths(n.literal, n.literal) else listOf(Block.Fence(n.literal.trimEnd('\n'), l)) }
+    is IndentedCodeBlock -> listOf(Block.Fence(n.literal.trimEnd('\n'), ""))
+    is HtmlBlock -> listOf(Block.Fence(n.literal.trimEnd('\n'), "html"))
+    is BulletList -> listOf(Block.Items(null, n.isTight, n.children.filterIsInstance<ListItem>().map { entry(it, c, growing) }.toList()))
+    is OrderedList -> listOf(Block.Items(n.markerStartNumber ?: 1, n.isTight, n.children.filterIsInstance<ListItem>().map { entry(it, c, growing) }.toList()))
+    is BlockQuote -> listOf(Block.Quote(blocks(n, c, growing)))
+    is ThematicBreak -> listOf(Block.Rule)
+    is TableBlock -> listOf(Block.Grid(n.children.flatMap { it.children }.filterIsInstance<TableRow>().map { r -> r.children.filterIsInstance<TableCell>().map { inline(it.children, c) }.toList() }.toList()))
+    else -> emptyList()
+}
+private fun maths(tex: String, source: String): List<Block> {
+    val t = Tex.clean(tex)
+    return listOf(if (Tex.draw(t, true) != null) Block.Maths(buildAnnotatedString { append(Formula(t, true, source), true) }) else Block.Fence(source.trim(), "latex"))
+}
+private fun formula(n: FormulaBlock, c: Colors, growing: Maths?): List<Block> = when {
+    n.closed -> maths(n.tex, n.source) + if (n.rest.isEmpty()) emptyList() else blocks(n.rest, c)
+    growing?.open(n.sourceSpans) == true -> listOfNotNull(Tex.begun(n.tex, true)?.let { t -> Block.Maths(buildAnnotatedString { append(Formula(t, true, n.source), true) }) })
+    else -> blocks(plain.parse(n.source), c, null)
+}
+/** A formula with $$ in the middle of a paragraph parts it. */
+private fun paragraph(n: Paragraph, c: Colors): List<Block> {
+    val out = ArrayList<Block>(); var line = ArrayList<Node>()
+    fun end() { if (line.any { it !is SoftLineBreak && (it !is TextNode || it.literal.isNotBlank()) }) out += Block.Para(inline(line.dropWhile { it is SoftLineBreak }.asSequence(), c).trim()); line = ArrayList() }
+    for (m in n.children) if (m is Formula && m.own) { end(); if (m.tex.isNotEmpty()) out += Block.Maths(buildAnnotatedString { append(m, true) }) } else line += m
+    end(); return out
+}
+private fun AnnotatedString.trim(): AnnotatedString = indexOfFirst { it != ' ' }.let { a -> if (a < 0) this else subSequence(a, indexOfLast { it != ' ' } + 1) }
+private fun entry(n: ListItem, c: Colors, growing: Maths?) = Entry((n.firstChild as? TaskListItemMarker)?.isChecked ?: (n.firstChild?.firstChild as? TaskListItemMarker)?.isChecked, blocks(n, c, growing))
+
+private fun inline(nodes: Sequence<Node>, c: Colors): AnnotatedString = buildAnnotatedString {
     fun put(m: Node) {
         when (m) {
-            is TextNode -> append(m.literal)
+            // "the $n$th" stays in one piece.
+            is TextNode -> { if (m.previous is Formula && m.literal.firstOrNull()?.isLetter() == true) append('\u2060'); append(m.literal) }
+            is Formula -> append(m)
             is SoftLineBreak -> append(' ')
             is HardLineBreak -> append('\n')
             is org.commonmark.node.Code -> { pushStyle(SpanStyle(fontFamily = Mono, fontSize = 0.87.em, background = c.raised, color = c.text)); append("\u2009" + m.literal + "\u2009"); pop() }
@@ -126,13 +157,13 @@ private fun inline(n: Node, c: Colors): AnnotatedString = buildAnnotatedString {
             else -> m.children.forEach(::put)
         }
     }
-    n.children.forEach(::put)
+    nodes.forEach(::put)
 }
 
 @Composable
-fun Markdown(text: String, modifier: Modifier = Modifier, style: TextStyle = Type.body, color: Color = colors.text) {
+fun Markdown(text: String, modifier: Modifier = Modifier, style: TextStyle = Type.body, color: Color = colors.text, growing: Boolean = false) {
     val c = colors
-    Blocks(remember(text, c) { blocks(text, c) }, modifier, style, color)
+    Blocks(remember(text, c, growing) { blocks(text, c, growing) }, modifier, style, color)
 }
 
 @Composable
@@ -143,8 +174,9 @@ private fun Blocks(all: List<Block>, modifier: Modifier, style: TextStyle, color
 private fun One(b: Block, style: TextStyle, color: Color) {
     val c = colors
     when (b) {
-        is Block.Para -> Text(b.text, style = style, color = color)
-        is Block.Head -> Text(b.text, Modifier.padding(top = if (b.level < 3) 8.dp else 4.dp), when (b.level) { 1 -> Type.title.copy(fontWeight = FontWeight.Bold); 2 -> Type.title.copy(fontSize = Type.title.fontSize * 0.93f); else -> Type.heading }, color)
+        is Block.Para -> Rich(b.text, style = style, color = color)
+        is Block.Maths -> Rich(b.text, Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 2.dp), style, color)
+        is Block.Head -> Rich(b.text, Modifier.padding(top = if (b.level < 3) 8.dp else 4.dp), when (b.level) { 1 -> Type.title.copy(fontWeight = FontWeight.Bold); 2 -> Type.title.copy(fontSize = Type.title.fontSize * 0.93f); else -> Type.heading }, color)
         is Block.Fence -> Fence(b.code, b.language)
         is Block.Items -> Column(verticalArrangement = Arrangement.spacedBy(if (b.tight) 5.dp else 10.dp)) {
             b.items.forEachIndexed { i, e ->
@@ -168,7 +200,7 @@ private fun One(b: Block, style: TextStyle, color: Color) {
                 for (k in 0 until columns) Column(Modifier.width(IntrinsicSize.Max).widthIn(max = 280.dp)) {
                     b.rows.forEachIndexed { r, row ->
                         Box(Modifier.fillMaxWidth().background(if (r == 0) c.raised else Color.Transparent).padding(horizontal = 12.dp, vertical = 8.dp)) {
-                            Text(row.getOrElse(k) { AnnotatedString("") }.ifEmpty { AnnotatedString(" ") }, style = if (r == 0) Type.label else Type.small, color = color, lines = 1)
+                            Rich(row.getOrElse(k) { AnnotatedString("") }.ifEmpty { AnnotatedString(" ") }, style = if (r == 0) Type.label else Type.small, color = color, lines = 1)
                         }
                         if (r < b.rows.size - 1) Line()
                     }

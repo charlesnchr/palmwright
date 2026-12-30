@@ -144,7 +144,7 @@ private fun Live(text: String, language: String) {
 @Composable
 private fun Detail(p: Part, folder: String, onFile: (String) -> Unit) {
     val c = colors
-    if (p is Thought) { Text(p.text.trim(), style = Type.small, color = c.soft); return }
+    if (p is Thought) { Markdown(p.text.trim(), style = Type.small, color = c.soft, growing = p.ended == null); return }
     val t = p as ToolUse
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (t.name) {

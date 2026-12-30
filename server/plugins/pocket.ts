@@ -61,7 +61,7 @@ const system = (cwd: string, date: string, rest: string) =>
 - Never think in code comments. If you are not certain of a formula or an API, look it up with websearch first, or take a simpler method that you know by heart.
 - Call several tools at once when they do not depend on each other, but read at most three files at once. You can only hold about 20,000 words, so finish with one thing before you open the next.
 - Ask before you delete or overwrite something that you did not make.
-- Answer briefly, in Markdown, and say plainly what did not work.${rest}`
+- Answer briefly, in Markdown with formulas in LaTeX, and say plainly what did not work.${rest}`
 
 const title = (text: string) => {
   const line = text.trim().split("\n")[0]!.replace(/[`*_#>]/g, "").replace(/\s+/g, " ").replace(/^(please|can you|could you|hey|hi|hello)[,!]?\s+/i, "").trim()

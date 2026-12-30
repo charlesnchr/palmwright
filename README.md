@@ -16,7 +16,7 @@ On a phone with a Dimensity 9500 that model is Qwen4 35B, at up to 66 tokens a s
 
 The model here is Qwen3.5 4B. The 20 seconds in which it works are shown at four times the speed, and pauses are cut. It was recorded in an emulator, with the model on a PC held to the 15.7 tokens a second that it writes on a Snapdragon tablet. How fast it reads there is an estimate.
 
-The agent is [opencode](https://github.com/anomalyco/opencode) with all its tools. Around it are a small Linux system for its commands and an app made for a small screen.
+The agent is [opencode](https://github.com/anomalyco/opencode) with all its tools. Around it are a small Linux system for its commands and an app made for a small screen. Answers come with tables, code and formulas: LaTeX is drawn while the model still writes it, also without a network.
 
 <p align="center"><img src="pictures/screens.webp" width="88%" alt="Three phones. The list of models, with the 35B at 62% of its download. A question whether the agent may run a command. A terminal with git and Python."></p>
 

@@ -13,9 +13,11 @@ import app.palmwright.run.Linux
 import app.palmwright.run.Offer
 import app.palmwright.run.Server
 import app.palmwright.run.WorkService
+import app.palmwright.ui.Tex
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class App : Application() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -70,6 +72,7 @@ class App : Application() {
         server = Server(this, scope, settings, linux, engine) { store.connect(it); if (settings.share) share() }
         store.onWork = { thread, running -> WorkService.update(this, thread, running); if (!running && !visible) rest() }
         server.start()
+        scope.launch(Dispatchers.Default) { Tex.load(this@App) }
     }
 }
 val Context.app get() = applicationContext as App
