@@ -46,7 +46,7 @@ def pieces(f):
 
 
 folder = Path(sys.argv[1])
-# A network that has a program is never loaded, see dimensity-moe's npu/steps.py.
+# A network that has a program is never loaded, see mediatek-npu-engine's npu/steps.py.
 files = [f for f in sorted(folder.iterdir()) if f.suffix != ".net" or not f.with_suffix(".program").exists()]
 with ThreadPoolExecutor(4) as pool:
     lines = [line for part in pool.map(pieces, files) for line in part]

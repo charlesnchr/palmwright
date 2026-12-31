@@ -17,7 +17,7 @@ import java.net.ServerSocket
 import java.security.SecureRandom
 
 /**
- * Qwen4 35B on the NPU of a Dimensity 9500, with the engine of https://github.com/charlesnchr/dimensity-moe as a program of this app,
+ * Qwen4 35B on the NPU of a Dimensity 9500, with the engine of https://github.com/charlesnchr/mediatek-npu-engine as a program of this app,
  * built by native/dimensity.sh. What runs all the time is only its keeper, which holds a port and 12 MB. It loads the model when
  * somebody asks, and the model leaves again.
  */

@@ -1,15 +1,20 @@
 name: How it runs on my phone
-description: So far one phone and one tablet have been tried. A report helps, also if everything works.
+description: Share a successful run or tell us where it stopped.
 title: "Phone: "
 labels: [phone]
 body:
   - type: input
     id: phone
     attributes:
-      label: Phone, chip and memory
+      label: Device, chip and RAM
       placeholder: Xiaomi 13, Snapdragon 8 Gen 2, 12 GB
     validations:
       required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Android version, system build and Palmwright version
+      description: The driver can change with a system update. Please omit serial numbers and other device identifiers.
   - type: input
     id: model
     attributes:
@@ -20,3 +25,4 @@ body:
     id: what
     attributes:
       label: What worked and what did not
+      description: Which models appeared under Get a model? If one failed, did it stop at download, loading or the first reply? Include any error text without private prompts or files.

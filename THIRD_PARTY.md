@@ -10,7 +10,7 @@ Palmwright's own code is under the MIT licence in `LICENSE`. An APK also contain
 | libtalloc 2.6.0 | LGPL-3.0-or-later | https://talloc.samba.org, Termux's build, patched in the same way |
 | libandroid-shmem 0.7 | BSD-3-Clause | https://github.com/termux/libandroid-shmem, Termux's build |
 | Termux terminal-view and terminal-emulator 0.118.3 | Apache-2.0 | https://github.com/termux/termux-app |
-| Dimensity MoE at 91b11e3 | MIT | https://github.com/charlesnchr/dimensity-moe, npu/chat.cpp, see native/dimensity.sh |
+| MediaTek NPU Engine at 91b11e3 | MIT | https://github.com/charlesnchr/mediatek-npu-engine, npu/chat.cpp, see native/dimensity.sh |
 | llama.cpp at 9835ebd | MIT | https://github.com/ggml-org/llama.cpp with native/llama-v73.patch, and what its folder vendor/ holds |
 | KleidiAI 1.32.0 | Apache-2.0 AND BSD-3-Clause | https://github.com/ARM-software/kleidiai, inside the CPU part of llama.cpp |
 | Qwen3.5's chat format | Apache-2.0 | https://huggingface.co/Qwen/Qwen3.5-4B, with one condition taken out, see server/qwen3.5.jinja |

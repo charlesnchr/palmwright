@@ -4,7 +4,7 @@ How the app talks to the program that runs the model, and what keeps a long thre
 
 ## An engine of your own
 
-The app brings two: [Dimensity MoE](https://github.com/charlesnchr/dimensity-moe) for the NPU of the Dimensity 9500 (`run/Dimensity.kt`) and llama.cpp for everything else (`run/Llama.kt`). A Dimensity 9500 has both, and `gateway.ts` sends each question to the one that has the model. The other one then leaves, because there is no memory for two.
+The app includes [MediaTek NPU Engine](https://github.com/charlesnchr/mediatek-npu-engine) for Qwen4 35B on the Dimensity 9500 (`run/Dimensity.kt`) and llama.cpp for the smaller models (`run/Llama.kt`). A Dimensity 9500 has both, and `gateway.ts` sends each question to the one that has the model. The other one then leaves, because there is no memory for two.
 
 An engine is any program that listens on the device and speaks the few lines below. To use your own, enter its address under Settings.
 

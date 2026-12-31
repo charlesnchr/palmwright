@@ -2,15 +2,16 @@
 
 <p align="center">
 <a href="https://github.com/charlesnchr/palmwright/releases/latest"><b>Download the APK</b></a> &nbsp;·&nbsp;
+<a href="#will-it-run-on-my-phone">Check your phone</a> &nbsp;·&nbsp;
 <a href="#models">Models</a> &nbsp;·&nbsp;
 <a href="#how-it-works">How it works</a> &nbsp;·&nbsp;
 <a href="#build-it">Build it</a> &nbsp;·&nbsp;
 <a href="docs/engine.md">Engine</a>
 </p>
 
-Palmwright is an Android app with a coding agent inside. It reads your files, changes them, runs commands and shows you what it did. The model runs on the phone too, so your code stays there and it works without a network. It needs no root, no account and no server of ours.
+Palmwright is a coding agent for Android. Ask it to change how a game works, and it can find the right file, edit it and run the tests. You can inspect the diff and run commands in the same project.
 
-On a phone with a Dimensity 9500 that model is Qwen4 35B, at up to 66 tokens a second. I found no public tool that runs it on that chip's NPU, so it has an engine of its own, [Dimensity MoE](https://github.com/charlesnchr/dimensity-moe). Snapdragons and all other phones run smaller models with llama.cpp.
+After you download a model, you can work in airplane mode. No root, account or server required. On a Dimensity 9500, Palmwright runs Qwen4 35B with [MediaTek NPU Engine](https://github.com/charlesnchr/mediatek-npu-engine). Smaller models run on the CPU or on supported Snapdragon NPUs.
 
 <p align="center"><img src="pictures/demo.webp" width="340" alt="A snake game ends when the snake hits the edge. A person asks for the snake to come out on the other side. The agent reads the file, changes it and says so. The game runs again, and now the snake goes through the edges."></p>
 
@@ -26,10 +27,23 @@ The agent is [opencode](https://github.com/anomalyco/opencode) with all its tool
 2. Start Palmwright and tap **Get a model**.
 3. Tap **New thread** and say what you want.
 
-It needs Android 12 or newer on a 64-bit ARM processor, and about 600 MB besides the model. It is not on Google Play.
+Allow about 600 MB for the app in addition to the [model download](#models). Palmwright is not on Google Play.
 
 > [!IMPORTANT]
-> The agent runs commands without asking, unless you turn on "Ask first". They see only the app's own files, but they can use the network.
+> By default the agent can edit files and run commands without asking. Turn on **Ask first** in Settings before starting a thread if you want to approve changes. Commands can use the network even when the model runs locally.
+
+## Will it run on my phone?
+
+Palmwright needs **Android 12 or newer and a 64-bit ARM processor**. Open **Get a model** to see what the app offers on your device.
+
+| Device | What to try |
+|---|---|
+| OPPO Find X9 Pro, 16 GB | Qwen4 35B on the Dimensity 9500 NPU. This is the phone used for the 35B results. The download is 19.8 GB. |
+| Other Dimensity 9500 phones | The OPPO Find X9, vivo X300 and X300 Pro, OnePlus Ace 6 Ultra and HONOR Magic8 Pro Air use the same chip. These phones are untested. Check the [exact variants](https://github.com/charlesnchr/mediatek-npu-engine#which-phones-can-run-it). |
+| Snapdragon 8 Gen 2, 8s Gen 3 or 7+ Gen 3 | The smaller models can use the Hexagon V73 NPU. Tested on an HONOR MagicPad2 tablet (8s Gen 3). Palmwright falls back to the CPU if the NPU fails. |
+| Other compatible devices | Start with Qwen3.5 2B on the CPU. It takes a 1.2 GB download. |
+
+For 35B, Palmwright checks for `MT6993` and warns if the device has less than 12 GB of RAM. A matching chip alone doesn't guarantee that the phone's driver will run the model. [Report your device](https://github.com/charlesnchr/palmwright/issues/new?template=phone.yml) whether it worked or failed.
 
 ## Models
 
@@ -44,10 +58,9 @@ The app fetches them from Hugging Face ([35B](https://huggingface.co/charlesnchr
 
 The middle columns are tokens a second. The tasks are six small ones, such as to rename a function in two files, some of them repeated. A small model can say that it is done when it is not, so look at the changes.
 
-* **Dimensity 9500** means the NPU of an OPPO Find X9 Pro with 16 GB, the only phone tried. 66 is for a short question with 7 GB of memory free. With less it writes about 20, and so it does in long chats. Other phones with this chip, the MT6993, should work the same. If you have one, please [tell me how it went](https://github.com/charlesnchr/palmwright/issues/new?template=phone.yml).
-* **Snapdragon NPU** means the Hexagon V73 of the 8 Gen 2, 8s Gen 3 and 7+ Gen 3. It was measured on a tablet with an 8s Gen 3. If the NPU of a phone refuses, the CPU takes over.
-* **Any phone's CPU** was measured on the Dimensity 9500 with four threads. Older phones are slower. It also reads slowly there, about 110 tokens a second with the two smallest and 33 with the 4B, so the first answer in a new thread takes a while to begin.
-* LFM3 has a licence of its own. It does not cover commercial use by companies with a yearly revenue of 10 million dollars or more.
+The 35B engine reached 66 tokens/s on short Python tasks with 7 to 8 GB free, 33 on open questions and 16 to 20 in long chats. [See the benchmarks](https://github.com/charlesnchr/mediatek-npu-engine#results). The Snapdragon figures come from the MagicPad2. The CPU figures use four threads on the Find X9 Pro. On the CPU the 4B model reads about 33 prompt tokens/s, so the first reply in a thread can take a while.
+
+LFM3 has a licence of its own. It does not cover commercial use by companies with a yearly revenue of 10 million dollars or more.
 
 The app can also use a model on another computer, through llama.cpp, Ollama, vLLM, LM Studio or a paid service. Enter the address under Settings, Model.
 
@@ -55,7 +68,7 @@ The app can also use a model on another computer, through llama.cpp, Ollama, vLL
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="pictures/how-dark.svg">
-  <img src="pictures/how-light.svg" width="100%" alt="On the phone, the app talks to opencode in a small Linux system, and that to the engine: Dimensity MoE on a Dimensity NPU, or llama.cpp on a Hexagon NPU or the CPU. The web and a model on another computer are optional.">
+  <img src="pictures/how-light.svg" width="100%" alt="On the phone, the app talks to opencode in a small Linux system, and that to the engine: MediaTek NPU Engine on a Dimensity 9500, or llama.cpp on a Hexagon NPU or the CPU. The web and a model on another computer are optional.">
 </picture>
 
 The app starts opencode's server inside the Linux system, and the server starts the agent's commands there too. So the agent, the file list and the terminal all see the same paths. A small bridge sits between opencode and the engine. It loads the model when you start to write, says how far it is, and frees the memory when you leave.
@@ -67,7 +80,7 @@ The app starts opencode's server inside the Linux system, and the server starts 
 | Bridge | `server/gateway.ts` | Between opencode and the engine: chat format, tool calls, progress |
 | Plugin | `server/plugins/pocket.ts` | Cuts opencode's instructions down for a small model, and stops it when it goes round in circles |
 | Linux | `linux/build.sh`, `native/enter.c` | Alpine 3.25 with bash, git, Python, Node and ripgrep, entered with proot |
-| Engine, Dimensity | `native/dimensity.sh`, `run/Dimensity.kt` | [Dimensity MoE](https://github.com/charlesnchr/dimensity-moe), our engine for the NPU of the Dimensity 9500 |
+| Engine, Dimensity | `native/dimensity.sh`, `run/Dimensity.kt` | [MediaTek NPU Engine](https://github.com/charlesnchr/mediatek-npu-engine) for Qwen4 35B |
 | Engine, all others | `native/llama.sh`, `run/Llama.kt` | llama.cpp's server for the CPU, and with a patch for the Hexagon V73 |
 
 [More about the engine](docs/engine.md): its protocol, how to plug in one of your own, and how long threads stay fast.
