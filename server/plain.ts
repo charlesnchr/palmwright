@@ -62,10 +62,12 @@ export async function plain(to: { chat: string; key?: string }, body: any, think
     }
     let left = ""
     reading: for await (const part of r.body!.pipeThrough(new TextDecoderStream() as any) as any as AsyncIterable<string>) {
-      const lines = (left + part).split("\n"); left = lines.pop()!
+      const lines = (left + part).split(/\r\n?|\n/); left = lines.pop()!
       for (const line of lines) {
-        if (!line.startsWith("data: ") || line === "data: [DONE]") continue
-        const o = JSON.parse(line.slice(6))
+        if (!line.startsWith("data:")) continue
+        const data = line.slice(5).trim()
+        if (!data || data === "[DONE]") continue
+        const o = JSON.parse(data)
         if (o.error) throw new Error(o.error.message ?? "The engine failed")
         if (o.prompt_progress) { watch.read(o.prompt_progress.processed, o.prompt_progress.total, o.prompt_progress.cache ?? 0); continue }
         if (o.usage) usage = o.usage

@@ -49,6 +49,19 @@ test("a chat goes through, with its calls, its state and its numbers", async () 
   e.end()
 })
 
+test("the engine can send CRLF lines and omit the space after data:", async () => {
+  const text = [say({ content: "Hello" }), say({}, "stop"), USAGE].map((o) => `data:${JSON.stringify(o)}\r\n\r\n`).join("")
+  const e = await engine(() => new Response(text + "data: [DONE]\r\n\r\n", { headers: { "content-type": "text/event-stream" } }))
+  try {
+    const r = await e.ask({ messages: [{ role: "user", content: "Hi" }] })
+    expect(r.status).toBe(200)
+    const body: any = await r.json()
+    expect(body.choices[0].message.content).toBe("Hello")
+    expect(body.choices[0].finish_reason).toBe("stop")
+    expect(body.usage).toEqual(USAGE.usage)
+  } finally { e.end() }
+})
+
 test("a circle is cut, the call stays whole JSON, and is read back once", async () => {
   const line = "    # pi = sum of 10^k over k^3, no, that is wrong\\n"
   const e = await engine((b) => b.messages.length > 1 ? [say({ content: "ok" }), say({}, "stop"), USAGE] : [say({ tool_calls: [{ index: 0, id: "c1", type: "function", function: { name: "write", arguments: '{"path": "pi.py", "content": "def pi():\\n' } }] }),
