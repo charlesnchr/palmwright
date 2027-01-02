@@ -51,6 +51,13 @@ test("a command whose result changes may be repeated", async () => {
   expect(call("edit", { oldString: "a", newString: "a" })).toContain("exactly what you wrote before")
 })
 
+test("a command that says the same counts as the same, though it took another time", async () => {
+  const { call } = await start()
+  const says = (seconds: number) => ({ output: { output: "4", wallTimeSeconds: seconds }, content: [{ type: "text", text: "4" }] })
+  for (const n of [0.1, 0.2, 0.3]) expect(call("shell", { command: "echo 4" }, says(n))).toEqual({ command: "echo 4" })
+  expect(call("shell", { command: "echo 4" }, says(0.4))).toContain("Change something first")
+})
+
 test("half a file is not written", async () => {
   const { call, say } = await start()
   for (const n of [1, 2]) expect(call("write", { path: "pi.py", content: `# no ${n}${CUT}` })).toContain("Nothing was done")

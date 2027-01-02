@@ -136,7 +136,7 @@ export default {
         event.result = { ...event.result, content: [{ type: "text", text: found(event.result.output) }] }
       const seen = state.get(event.sessionID)?.seen.get(event.tool + JSON.stringify(event.input))
       if (!seen) return
-      const result = event.status === "error" ? "" : JSON.stringify(event.result)
+      const result = event.status === "error" ? "" : JSON.stringify(event.result?.content ?? event.result) // What the model reads. The rest also holds the time that it took.
       seen.times = CHANGES.has(event.tool) || result === seen.result ? seen.times + 1 : 1 // A program may say something else the next time.
       seen.failed = event.status === "error", seen.result = result
     })
