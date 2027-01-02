@@ -202,6 +202,28 @@ class UseTest {
         sh("rm -r keep; apk del zstd")
     }
 
+    /** A service can have hundreds of models, and the list shows 30. */
+    @Test fun findsAModelAmongHundreds() {
+        val names = (1..400).map { "maker/model-$it" } + "maker/last:free"
+        val body = names.joinToString(",", "{\"data\":[", "]}") { "{\"id\":\"$it\"}" }
+        val (was, used) = app.settings.remote to app.settings.useRemote
+        java.net.ServerSocket(0, 5, java.net.InetAddress.getByName("127.0.0.1")).use { s ->
+            kotlin.concurrent.thread(isDaemon = true) { runCatching { while (true) s.accept().use { c ->
+                c.getInputStream().bufferedReader().let { r -> while (!r.readLine().isNullOrEmpty()) Unit }
+                c.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body".toByteArray())
+            } } }
+            try {
+                tools.runOnMainSync { app.settings.remote = null; app.settings.useRemote = false }
+                label("More").click(); text("Settings").click(); text("Model on another computer").click()
+                find(By.clazz("android.widget.EditText")).text = "http://127.0.0.1:${s.localPort}/v1"
+                text("Find models").click(); text("maker/model-1"); shot("models-many")
+                device.findObjects(By.clazz("android.widget.EditText"))[2].text = ":FREE"
+                text("maker/last:free").click(); shot("models-found"); text("Use this model").click()
+                until("the model is chosen") { app.settings.model.id == "maker/last:free" }
+            } finally { tools.runOnMainSync { app.settings.remote = was; app.settings.useRemote = used; app.server.restart() }; Thread.sleep(1500) }
+        }
+    }
+
     @Test fun lightLook() {
         tools.runOnMainSync { app.settings.appearance = Appearance.Light }
         try { Thread.sleep(400); shot("home-light"); device.findObject(By.text(Pattern.compile("(?i).*primes.*")))?.click(); Thread.sleep(1200); shot("chat-light") } finally { tools.runOnMainSync { app.settings.appearance = Appearance.Dark } }

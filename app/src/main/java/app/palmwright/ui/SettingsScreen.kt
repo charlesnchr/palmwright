@@ -160,6 +160,7 @@ private fun RemoteSheet(app: App, onClose: () -> Unit) = Sheet(onClose, "A model
     var model by remember { mutableStateOf(old?.model ?: "") }
     var context by remember { mutableStateOf((old?.context ?: 32768).toString()) }
     var found by remember { mutableStateOf(emptyList<String>()) }
+    var part by remember { mutableStateOf("") }
     var why by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -176,7 +177,8 @@ private fun RemoteSheet(app: App, onClose: () -> Unit) = Sheet(onClose, "A model
             }
         }
         why?.let { Text(it, style = Type.small, color = c.bad) }
-        found.take(30).forEach { m -> Row(Modifier.fillMaxWidth().tap(RoundedCornerShape(12.dp), back = if (m == model) c.accentBack else c.card) { model = m }.padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) { Text(m, Modifier.weight(1f), Type.mono, if (m == model) c.accent else c.text, 1); if (m == model) Icon(Icons.Check, 16.dp, c.accent) } }
+        if (found.size > 30) Input(part, { part = it.trim() }, "Part of a name, to search ${found.size} models", style = Type.mono)
+        found.filter { it.contains(part, ignoreCase = true) }.take(30).forEach { m -> Row(Modifier.fillMaxWidth().tap(RoundedCornerShape(12.dp), back = if (m == model) c.accentBack else c.card) { model = m }.padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) { Text(m, Modifier.weight(1f), Type.mono, if (m == model) c.accent else c.text, 1); if (m == model) Icon(Icons.Check, 16.dp, c.accent) } }
         if (found.isEmpty()) Input(model, { model = it.trim() }, "Name of the model", style = Type.mono)
         Input(context, { context = it.filter(Char::isDigit) }, "Tokens it can hold", style = Type.mono, keyboard = KeyboardOptions(keyboardType = KeyboardType.Number))
         Button("Use this model", Modifier.fillMaxWidth(), enabled = url.startsWith("http") && model.isNotEmpty()) { app.settings.remote = Remote(url, key, model, context.toIntOrNull()?.coerceAtLeast(4096) ?: 32768); app.settings.useRemote = true; onClose(); app.server.restart() }
