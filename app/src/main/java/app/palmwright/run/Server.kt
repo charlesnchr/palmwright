@@ -95,6 +95,7 @@ class Server(private val context: Context, private val scope: CoroutineScope, pr
                     "OPENCODE_PASSWORD" to secret, "PALMWRIGHT_PORT" to "$port", "PALMWRIGHT_GATEWAY_PORT" to "$gate", "PALMWRIGHT_WORDS" to "/root/.palmwright/words.bin",
                     "PALMWRIGHT_ENGINE" to (main?.address ?: settings.engine), "PALMWRIGHT_ENGINE_SECRET" to (main?.secret ?: settings.engineSecret),
                     "OPENCODE_DISABLE_FFF" to "1", "OPENCODE_DISABLE_MODELS_FETCH" to "1", "OPENCODE_CLIENT" to "palmwright",
+                    "OPENCODE_DISABLE_FREE_MODELS" to "1", // Free models on opencode's servers. Without this a question that names no model goes there, and they are meant for opencode's own apps.
                 ) + (big?.let { mapOf("PALMWRIGHT_BIG" to "${it.address} ${it.secret}", "PALMWRIGHT_BIG_FIRST" to if (settings.phone.id == it.offers[0].ref.id) "1" else "") } ?: emptyMap()) +
                     if (settings.exaKey.isBlank()) emptyMap() else mapOf("EXA_API_KEY" to settings.exaKey)))
             }.start()
