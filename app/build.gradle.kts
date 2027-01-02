@@ -18,8 +18,8 @@ android {
         applicationId = "app.palmwright"
         minSdk = 31
         targetSdk = 36
-        versionCode = 18
-        versionName = "0.11.0"
+        versionCode = 19
+        versionName = "0.11.1"
         // Where a computer may have put Qwen4 for the Dimensity 9500. The app also looks in its own folder. See run/Engine.kt.
         buildConfigField("String", "ENGINE_MODEL", "\"${local.getProperty("palmwright.model", "/data/local/tmp/palmwright/qwen4")}\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
